@@ -1,6 +1,3 @@
--- 書寫區（SQL 解）
-
-SELECT name, score
-FROM students
-WHERE score >= 90
-ORDER BY score DESC, name ASC;
+-- ─────────────────────────── 書寫區（SQL 解） ───────────────────────────
+-- 在這裡寫你的 PostgreSQL 查詢。
+-- 表結構與題目說明見 TOPIC.md；寫好後執行：pnpm solve 0002

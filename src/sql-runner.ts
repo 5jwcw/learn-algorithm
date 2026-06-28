@@ -31,6 +31,17 @@ export interface SqlRunResult {
 
 type KyselySolution = (db: Kysely<any>) => Promise<Row[]>;
 
+/** 去掉 SQL 註解與空白後是否還有實際語句（用來判斷書寫區是否「尚未作答」） */
+function hasSqlStatement(sql: string): boolean {
+  const stripped = sql
+    .replace(/\/\*[\s\S]*?\*\//g, '') // 區塊註解 /* ... */
+    .split('\n')
+    .map((line) => line.replace(/--.*$/, '')) // 行註解 --
+    .join('\n')
+    .trim();
+  return stripped.length > 0;
+}
+
 /** 載入一題的測例與兩種解法 */
 async function loadAssets(p: SqlProblem): Promise<{
   cases: SqlCase[];
@@ -42,8 +53,9 @@ async function loadAssets(p: SqlProblem): Promise<{
 
   let sqlText: string | null = null;
   try {
-    sqlText = readFileSync(join(p.dir, 'solution.sql'), 'utf8').trim();
-    if (!sqlText) sqlText = null;
+    const raw = readFileSync(join(p.dir, 'solution.sql'), 'utf8').trim();
+    // 只有註解 / 空白視為「尚未作答」，與 Kysely 解、TS 題的略過行為一致。
+    sqlText = hasSqlStatement(raw) ? raw : null;
   } catch {
     sqlText = null;
   }

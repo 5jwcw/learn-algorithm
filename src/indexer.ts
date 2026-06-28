@@ -1,5 +1,5 @@
-// `pnpm index`：掃描每個 SQL 主題，從各題 TOPIC.md 的 frontmatter + _topic.ts 的考點全集，
-// 自動生成該主題的 PROBLEMS.md（題目表 + 考點覆蓋矩陣）。
+// `pnpm index`：掃描每個主題（SQL 與 TS 共用同一套結構），從各題 TOPIC.md 的 frontmatter
+// + _topic.ts 的考點全集，自動生成該主題的 PROBLEMS.md（題目表 + 考點覆蓋矩陣）。
 // 單一真相：題目語意在 TOPIC.md frontmatter，考點全集在 _topic.ts；PROBLEMS.md 是產物，請勿手改。
 // 本檔刻意不依賴 loader.ts，自帶目錄掃描，保持完全獨立。
 
@@ -14,7 +14,10 @@ import { pathToFileURL } from 'node:url';
 import { parseFrontmatter, firstH1 } from './frontmatter.ts';
 
 const PROJECT_ROOT = dirname(import.meta.dirname);
-const SQL_ROOT = join(PROJECT_ROOT, 'problems', 'sql');
+const KIND_ROOTS = [
+  { kind: 'sql', root: join(PROJECT_ROOT, 'problems', 'sql') },
+  { kind: 'ts', root: join(PROJECT_ROOT, 'problems', 'ts') },
+] as const;
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 const DIR_RE = /^(\d+)-(lc|custom)-(.+)$/;
 
@@ -141,19 +144,19 @@ function render(
   return parts.join('\n');
 }
 
-async function main(): Promise<void> {
-  const topics = listDirs(SQL_ROOT);
+async function indexRoot(kind: string, root: string): Promise<number> {
+  const topics = listDirs(root);
   if (!topics.length) {
-    console.log('problems/sql 下沒有任何主題。');
-    return;
+    console.log(`problems/${kind} 下沒有任何主題。`);
+    return 0;
   }
 
   let problemCount = 0;
   for (const topic of topics) {
-    const topicDir = join(SQL_ROOT, topic);
+    const topicDir = join(root, topic);
     const meta = await loadTopicMeta(topicDir);
     if (!meta) {
-      console.log(`⚠️ 主題 ${topic} 缺少 _topic.ts，略過。`);
+      console.log(`⚠️ [${kind}] 主題 ${topic} 缺少 _topic.ts，略過。`);
       continue;
     }
     const problems = collectProblems(topicDir);
@@ -164,14 +167,22 @@ async function main(): Promise<void> {
       ...new Set(problems.flatMap((p) => p.tags).filter((t) => !known.has(t))),
     ].sort();
     if (orphans.length) {
-      console.log(`⚠️ 主題 ${topic} 有未登錄考點：${orphans.join(', ')}`);
+      console.log(`⚠️ [${kind}] 主題 ${topic} 有未登錄考點：${orphans.join(', ')}`);
     }
 
     const out = join(topicDir, 'PROBLEMS.md');
     writeFileSync(out, render(meta, problems, orphans));
-    console.log(`✓ ${topic}：${problems.length} 題 → ${out}`);
+    console.log(`✓ [${kind}] ${topic}：${problems.length} 題 → ${out}`);
   }
-  console.log(`完成：${topics.length} 個主題 / ${problemCount} 題`);
+  return problemCount;
+}
+
+async function main(): Promise<void> {
+  let problemCount = 0;
+  for (const { kind, root } of KIND_ROOTS) {
+    problemCount += await indexRoot(kind, root);
+  }
+  console.log(`完成：共 ${problemCount} 題`);
 }
 
 await main();

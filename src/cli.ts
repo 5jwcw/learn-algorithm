@@ -103,7 +103,7 @@ function header(p: ProblemMeta): void {
 
 function reportSolution(label: string, s: SolutionOutcome): boolean {
   if (!s.available) {
-    console.log(`  ${label}：(無此解法檔，略過)`);
+    console.log(`  ${label}：(尚未作答，略過)`);
     return true;
   }
   const ok = s.outcomes.filter((o) => o.passed).length;
@@ -133,8 +133,8 @@ async function solveTs(p: ProblemMeta): Promise<boolean> {
   header(p);
   const { available, results, passed } = await runTsProblem(p);
   if (!available) {
-    console.log('  (無 solution.ts，略過)');
-    return false;
+    console.log('  解 (solution.ts)：(尚未作答，略過)');
+    return true;
   }
   const ok = results.filter((r) => r.passed).length;
   console.log(`  解 (solution.ts)：${passed ? '✅ PASS' : '❌ FAIL'}  (${ok}/${results.length} 測例)`);

@@ -25,20 +25,26 @@ src/
   cli.ts            入口：自含掃描 + list / solve
   sql-runner.ts     對每題跑「SQL 解」與「Kysely 解」並逐 case 比對
   pglite-dialect.ts 自寫 Kysely × PGlite dialect
-  ts-runner.ts      TS 題執行器
+  ts-runner.ts      TS 題執行器：自 dir 載入 cases / solution 並逐 case 比對
   equal.ts          判題深度比較
   types.ts          型別
   frontmatter.ts    極簡 YAML frontmatter 解析（零依賴）
-  indexer.ts        `pnpm index`：生成各主題 PROBLEMS.md
-problems/sql/<主題>/
+  indexer.ts        `pnpm index`：掃 sql 與 ts 兩個 root，生成各主題 PROBLEMS.md
+problems/sql/<主題>/                SQL 題（PostgreSQL / PGlite + Kysely）
   _topic.ts                    主題 meta：考點全集（受控詞彙）＝真相
   PROBLEMS.md                  【自動生成，請勿手改】題目表 + 考點覆蓋矩陣
   <難度>/<編號-來源-題名>/
       TOPIC.md       frontmatter(summary, tags) + 題目敘述（H1 = 標題）
       cases.ts       測例：seed + expected，可多筆
-      solution.sql   書寫區：原生 SQL 解
-      solution.ts    書寫區：Kysely 解
-problems/ts/<編號-題名>/problem.ts
+      solution.sql   書寫區：原生 SQL 解（僅註解＝尚未作答）
+      solution.ts    書寫區：Kysely 解（含 DB interface；僅註解＝尚未作答）
+problems/ts/<主題>/                 TS 題（算法 / 資料結構）— 與 SQL 同一套結構
+  _topic.ts                    主題 meta：考點全集（受控詞彙）＝真相
+  PROBLEMS.md                  【自動生成，請勿手改】題目表 + 考點覆蓋矩陣
+  <難度>/<編號-來源-題名>/
+      TOPIC.md       frontmatter(summary, tags) + 題目敘述（H1 = 標題）
+      cases.ts       測例：input（引數陣列）+ expected，可多筆
+      solution.ts    書寫區：匯出 solution 函式（僅註解＝尚未作答）
 docs/webstorm.md     WebStorm SQL 高亮設定
 ```
 
@@ -68,8 +74,9 @@ pnpm typecheck            # 型別檢查
 ## 出新題流程（重要，省 token）
 
 1. **先讀對應主題的 `PROBLEMS.md`**：看「考點覆蓋矩陣」找出尚未出題（標 `—`）的考點，避免重複。**不需逐一讀 TOPIC.md。**
-2. 建資料夾 `problems/sql/<主題>/<難度>/<編號-來源-題名>/`，寫四個檔。
+2. 建資料夾 `problems/<sql|ts>/<主題>/<難度>/<編號-來源-題名>/`：SQL 題寫四個檔，TS 題寫三個檔（TOPIC.md / cases.ts / solution.ts）。
 3. TOPIC.md 開頭補 frontmatter：`summary`（一句話）、`tags`（取自 `_topic.ts`）。
-4. `pnpm solve <編號>` 驗證（SQL 解與 Kysely 解都要過）。
-5. `pnpm index` 重建 PROBLEMS.md。
-6. 新主題：先建 `<主題>/_topic.ts` 定義該主題考點全集。
+4. **solution 留空（書寫區僅註解）—— 答案由解題者自己寫。** 出題時只負責題目敘述與測例。
+5. `pnpm solve <編號>` 驗證測例可載入（未作答會顯示「尚未作答，略過」）。
+6. `pnpm index` 重建 PROBLEMS.md。
+7. 新主題：先建 `<主題>/_topic.ts` 定義該主題考點全集。
