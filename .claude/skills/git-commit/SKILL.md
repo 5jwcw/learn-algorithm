@@ -33,7 +33,7 @@ argument-hint: "<branch> <split>"
 - `/git-commit a n` ＝ `/git-commit auto no` —— 開分支用預設；不拆分。
 - `/git-commit` —— 兩者都用預設。
 
-- 參數僅覆寫對應的「流程規則／提交粒度」預設行為，其餘規範（訊息格式、協作者標記、不略過 hook 等）一律照常遵循。
+- 參數僅覆寫對應的「流程規則／提交粒度」預設行為，其餘規範（訊息格式、不略過 hook 等）一律照常遵循。
 
 ## 提交訊息格式
 
@@ -80,12 +80,7 @@ argument-hint: "<branch> <split>"
 
 - **預設分支保護**：若目前在 `main`（預設分支），**先開新分支**再提交，例如 `git switch -c feat/<topic>`。
 - 只有在使用者明確要求時才 commit／push。
-- commit message 結尾固定附上協作者標記：
-
-  ```
-  Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>
-  ```
-
+- **不附協作者／生成標記**：commit message 結尾不加 `Co-Authored-By`、`Generated with` 等任何 Claude／工具署名。
 - 不使用 `--no-verify` 略過 hook；hook 失敗要查根因。
 - 偏好新增提交而非 `--amend` 既有提交。
 
