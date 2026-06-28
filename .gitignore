@@ -1,0 +1,9 @@
+node_modules/
+*.log
+.DS_Store
+
+# IDE
+.idea/
+
+# 測試用臨時目錄
+tmp

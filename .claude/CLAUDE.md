@@ -1,0 +1,75 @@
+# learn-algorithm
+
+「生成類 LeetCode 的本地練習環境」：在本地提供題目、書寫答案、真實運行求值的閉環。
+
+## 主語言
+
+- **PostgreSQL（透過 PGlite）** — SQL 題。PGlite 是 WASM 版 Postgres，在 Node 程序內 `:memory:` 運行，零外部 server、零原生編譯依賴。
+- **TypeScript** — 算法 / 資料結構題。
+- **Kysely** — SQL 題的第二層書寫方式（type-safe builder），與原生 SQL 解並存對照。
+
+## 執行環境
+
+- Node v24+（內建 TS type-stripping，可直接 `node xxx.ts`）、pnpm。
+- 執行時以 `--disable-warning=ExperimentalWarning` 抑制 PGlite 警告。
+
+## 重要決策
+
+- **不用 `kysely-pglite`**（Node ESM 下匯入即壞）。改用自寫 `src/pglite-dialect.ts`（複用 kysely 內建 Postgres 構件 + 薄層包 PGlite）。
+- **沒有 loader.ts**：`src/cli.ts` 自含目錄掃描，不另立 loader 模組。
+
+## 目錄結構
+
+```
+src/
+  cli.ts            入口：自含掃描 + list / solve
+  sql-runner.ts     對每題跑「SQL 解」與「Kysely 解」並逐 case 比對
+  pglite-dialect.ts 自寫 Kysely × PGlite dialect
+  ts-runner.ts      TS 題執行器
+  equal.ts          判題深度比較
+  types.ts          型別
+  frontmatter.ts    極簡 YAML frontmatter 解析（零依賴）
+  indexer.ts        `pnpm index`：生成各主題 PROBLEMS.md
+problems/sql/<主題>/
+  _topic.ts                    主題 meta：考點全集（受控詞彙）＝真相
+  PROBLEMS.md                  【自動生成，請勿手改】題目表 + 考點覆蓋矩陣
+  <難度>/<編號-來源-題名>/
+      TOPIC.md       frontmatter(summary, tags) + 題目敘述（H1 = 標題）
+      cases.ts       測例：seed + expected，可多筆
+      solution.sql   書寫區：原生 SQL 解
+      solution.ts    書寫區：Kysely 解
+problems/ts/<編號-題名>/problem.ts
+docs/webstorm.md     WebStorm SQL 高亮設定
+```
+
+## 單一真相來源（不要重複維護）
+
+| 資訊 | 真相在哪 |
+| --- | --- |
+| id / source / topic / difficulty / slug | **目錄結構**（`<編號>-<來源>-<題名>`，來源 lc/custom） |
+| 標題 title | TOPIC.md 的 **H1** |
+| 一句話摘要 summary、考點 tags | TOPIC.md 的 **frontmatter** |
+| 主題考點全集 | `_topic.ts` 的 `tags` |
+| PROBLEMS.md | **`pnpm index` 生成的產物**，永不手改 |
+
+`tags` 必須取自該主題 `_topic.ts` 的 key，否則 `pnpm index` 會警告「未登錄考點」。
+
+## 常用指令
+
+```bash
+pnpm list:problems        # 列出所有題目（依主題分組）
+pnpm solve 0001           # 跑 SQL 題（題號 / slug / 主題名）
+pnpm solve ts/0001        # 跑 TS 題
+pnpm solve                # 跑全部
+pnpm index                # 重建各主題 PROBLEMS.md
+pnpm typecheck            # 型別檢查
+```
+
+## 出新題流程（重要，省 token）
+
+1. **先讀對應主題的 `PROBLEMS.md`**：看「考點覆蓋矩陣」找出尚未出題（標 `—`）的考點，避免重複。**不需逐一讀 TOPIC.md。**
+2. 建資料夾 `problems/sql/<主題>/<難度>/<編號-來源-題名>/`，寫四個檔。
+3. TOPIC.md 開頭補 frontmatter：`summary`（一句話）、`tags`（取自 `_topic.ts`）。
+4. `pnpm solve <編號>` 驗證（SQL 解與 Kysely 解都要過）。
+5. `pnpm index` 重建 PROBLEMS.md。
+6. 新主題：先建 `<主題>/_topic.ts` 定義該主題考點全集。
