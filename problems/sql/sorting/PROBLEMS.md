@@ -10,23 +10,23 @@
 
 | 考點 | 說明 | 已出題 |
 | --- | --- | --- |
-| `distinct` | DISTINCT 去重 | 0001 |
-| `order-by` | 基本排序 ORDER BY | 0001, 0002 |
-| `multi-column` | 多欄排序（a DESC, b ASC） | 0002 |
+| `distinct` | DISTINCT 去重 | — |
+| `order-by` | 基本排序 ORDER BY | — |
+| `multi-column` | 多欄排序（a DESC, b ASC） | — |
 | `limit-offset` | Top-N / 分頁（LIMIT / OFFSET） | — |
 | `nulls-order` | NULLS FIRST / LAST | — |
 | `expr-order` | 依運算式 / CASE 排序 | — |
 | `window-rank` | 視窗函式排名（ROW_NUMBER / RANK / DENSE_RANK） | — |
-| `self-compare` | 同列欄位比較（a = b） | 0001 |
+| `self-compare` | 同列欄位比較（a = b） | — |
 
 ## 力扣（lc）
 
 | 編號 | 難度 | 標題 | 摘要 | 考點 |
 | --- | --- | --- | --- | --- |
-| 0001 | easy | 查出看過自己文章的作者 | 用 DISTINCT 找出 author=viewer 的作者並依 id 升序 | `distinct`, `order-by`, `self-compare` |
+| 0001 | easy | 查出看過自己文章的作者 |  |  |
 
 ## 自行發想（custom）
 
 | 編號 | 難度 | 標題 | 摘要 | 考點 |
 | --- | --- | --- | --- | --- |
-| 0002 | easy | 高分學生排行 | 過濾分數達標者後依分數降序、姓名升序排序 | `order-by`, `multi-column` |
+| 0001 | easy | 高分學生排行 |  |  |

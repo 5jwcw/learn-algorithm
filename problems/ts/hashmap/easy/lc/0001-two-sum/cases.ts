@@ -1,4 +1,4 @@
-import type { TsCase } from '../../../../../src/types.ts';
+import type { TsCase } from '../../../../../../src/types.ts';
 
 // 測例生成區塊：一題可配置多筆測例，每筆的 input 會依序展開為 solution 的引數，
 // 回傳值與 expected 由 deepEqual 比對（順序敏感）。

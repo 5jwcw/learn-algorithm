@@ -1,4 +1,4 @@
-import type { SqlCase } from '../../../../../src/types.ts';
+import type { SqlCase } from '../../../../../../src/types.ts';
 
 // 測例生成區塊：一題可配置多筆測例，每筆自帶 seed 與 expected。
 // seed 字串前的 `// language=PostgreSQL` 讓 WebStorm 對字串內 SQL 做語法高亮。

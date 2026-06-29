@@ -1,4 +1,4 @@
-import type { SqlCase } from '../../../../../src/types.ts';
+import type { SqlCase } from '../../../../../../src/types.ts';
 
 export const cases: SqlCase[] = [
   {

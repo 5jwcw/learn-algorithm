@@ -1,6 +1,6 @@
 import { readdirSync, existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { runSqlProblem, type SolutionOutcome } from './sql-runner.ts';
+import { runSqlSolution } from './sql-runner.ts';
 import { runTsProblem } from './ts-runner.ts';
 import type { Difficulty, Kind, ProblemMeta, Source } from './types.ts';
 
@@ -11,7 +11,8 @@ const ROOTS: Record<Kind, string> = {
 };
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
-const DIR_RE = /^(\d+)-(lc|custom)-(.+)$/;
+const SOURCES: Source[] = ['lc', 'custom'];
+const DIR_RE = /^(\d+)-(.+)$/; // 葉資料夾 <編號>-<題名>（來源已上移為父目錄）
 
 const LINE = '═'.repeat(64);
 const DASH = '─'.repeat(64);
@@ -37,7 +38,7 @@ function readTitle(dir: string, fallback: string): string {
   return fallback;
 }
 
-/** 掃描 problems/<kind>/<主題>/<難度>/<編號-來源-題名>/ */
+/** 掃描 problems/<kind>/<主題>/<難度>/<來源>/<編號-題名>/ */
 function loadProblems(kind: Kind): ProblemMeta[] {
   const root = ROOTS[kind];
   const problems: ProblemMeta[] = [];
@@ -45,21 +46,24 @@ function loadProblems(kind: Kind): ProblemMeta[] {
     const topicDir = join(root, topic);
     for (const difficulty of DIFFICULTIES) {
       const diffDir = join(topicDir, difficulty);
-      for (const name of listDirs(diffDir)) {
-        const m = name.match(DIR_RE);
-        if (!m) continue;
-        const [, id, source, slug] = m;
-        const dir = join(diffDir, name);
-        problems.push({
-          kind,
-          id: id!,
-          source: source as Source,
-          topic,
-          difficulty,
-          slug: slug!,
-          title: readTitle(dir, slug!),
-          dir,
-        });
+      for (const source of SOURCES) {
+        const srcDir = join(diffDir, source);
+        for (const name of listDirs(srcDir)) {
+          const m = name.match(DIR_RE);
+          if (!m) continue;
+          const [, id, slug] = m;
+          const dir = join(srcDir, name);
+          problems.push({
+            kind,
+            id: id!,
+            source,
+            topic,
+            difficulty,
+            slug: slug!,
+            title: readTitle(dir, slug!),
+            dir,
+          });
+        }
       }
     }
   }
@@ -101,16 +105,34 @@ function header(p: ProblemMeta): void {
   console.log(DASH);
 }
 
-function reportSolution(label: string, s: SolutionOutcome): boolean {
-  if (!s.available) {
-    console.log(`  ${label}：(尚未作答，略過)`);
-    return true;
+/** 選題副檔名：決定要跑哪個 solution 檔（不帶則用該題 kind 的預設） */
+type Ext = 'ts' | 'sql';
+
+/** 單一 case 在報表中的共同形狀（SQL / TS 對齊） */
+interface ReportItem {
+  name: string;
+  passed: boolean;
+  error?: string;
+  input?: unknown[];
+  expected: unknown;
+  actual: unknown;
+}
+
+function reportRun(
+  label: string,
+  run: { error?: string; passed: boolean },
+  items: ReportItem[],
+): boolean {
+  if (run.error) {
+    console.log(`  ${label}：❌ ${run.error}`);
+    return false;
   }
-  const ok = s.outcomes.filter((o) => o.passed).length;
-  console.log(`  ${label}：${s.passed ? '✅ PASS' : '❌ FAIL'}  (${ok}/${s.outcomes.length} 測例)`);
-  for (const o of s.outcomes) {
-    console.log(`     ${o.passed ? '✅' : '❌'} ${o.caseName}`);
+  const ok = items.filter((o) => o.passed).length;
+  console.log(`  ${label}：${run.passed ? '✅ PASS' : '❌ FAIL'}  (${ok}/${items.length} 測例)`);
+  for (const o of items) {
+    console.log(`     ${o.passed ? '✅' : '❌'} ${o.name}`);
     if (!o.passed) {
+      if (o.input !== undefined) console.log(`        input:    ${JSON.stringify(o.input)}`);
       if (o.error) console.log(`        error:    ${o.error}`);
       else {
         console.log(`        expected: ${JSON.stringify(o.expected)}`);
@@ -118,84 +140,101 @@ function reportSolution(label: string, s: SolutionOutcome): boolean {
       }
     }
   }
-  return s.passed;
+  return run.passed;
 }
 
-async function solveSql(p: ProblemMeta): Promise<boolean> {
+/** 跑單題的「一種」解：ext 決定跑哪個檔；不帶 ext 時 SQL→.sql、TS→.ts */
+async function solveOne(p: ProblemMeta, ext: Ext | null): Promise<boolean> {
   header(p);
-  const res = await runSqlProblem(p);
-  const a = reportSolution('SQL 解   (solution.sql)', res.sql);
-  const b = reportSolution('Kysely 解 (solution.ts) ', res.kysely);
-  return a && b;
-}
-
-async function solveTs(p: ProblemMeta): Promise<boolean> {
-  header(p);
-  const { available, results, passed } = await runTsProblem(p);
-  if (!available) {
-    console.log('  解 (solution.ts)：(尚未作答，略過)');
-    return true;
-  }
-  const ok = results.filter((r) => r.passed).length;
-  console.log(`  解 (solution.ts)：${passed ? '✅ PASS' : '❌ FAIL'}  (${ok}/${results.length} 測例)`);
-  for (const r of results) {
-    console.log(`     ${r.passed ? '✅' : '❌'} ${r.name}`);
-    if (!r.passed) {
-      console.log(`        input:    ${JSON.stringify(r.input)}`);
-      if (r.error) console.log(`        error:    ${r.error}`);
-      else {
-        console.log(`        expected: ${JSON.stringify(r.expected)}`);
-        console.log(`        actual:   ${JSON.stringify(r.actual)}`);
-      }
+  const variant: Ext = ext ?? p.kind; // 預設用該題 kind 的副檔名
+  try {
+    if (p.kind === 'sql') {
+      const run = await runSqlSolution(p, variant === 'ts' ? 'kysely' : 'sql');
+      const label = run.variant === 'kysely' ? 'Kysely 解 (solution.ts)' : 'SQL 解 (solution.sql)';
+      return reportRun(label, run, run.outcomes);
     }
+    // TS 題：沒有 .sql 解
+    if (variant === 'sql') {
+      console.log('  ❌ TS 題沒有 .sql 解（請用 .ts 或不帶副檔名）');
+      return false;
+    }
+    const run = await runTsProblem(p);
+    return reportRun('解 (solution.ts)', run, run.results);
+  } catch (err) {
+    console.log(`  ❌ 載入失敗：${(err as Error).message}`);
+    return false;
   }
-  return passed;
 }
 
-function solveOne(p: ProblemMeta): Promise<boolean> {
-  return p.kind === 'sql' ? solveSql(p) : solveTs(p);
-}
-
+/** 選題 token：一律指向「具體某題」（不再支援主題 / 來源整組） */
 function matches(p: ProblemMeta, token: string): boolean {
+  const id = token.padStart(4, '0'); // 容許 `1` 對上 `0001`
   return (
     p.id === token ||
-    p.id === token.padStart(4, '0') ||
+    p.id === id ||
     p.slug === token ||
-    p.topic === token
+    `${p.id}-${p.source}` === token || // 同號跨來源時的消歧：0001-lc / 0001-custom
+    `${id}-${p.source}` === token ||
+    `${p.id}-${p.source}-${p.slug}` === token // 完整資料夾名（最精準）
   );
 }
 
-async function cmdSolve(arg?: string): Promise<void> {
+async function cmdSolve(arg: string): Promise<void> {
   const all = loadAll();
-  let targets: ProblemMeta[];
-  if (!arg) {
-    targets = all;
-  } else {
-    let pool = all;
-    let token = arg;
-    if (arg.startsWith('ts/')) {
-      pool = all.filter((p) => p.kind === 'ts');
-      token = arg.slice(3);
-    } else if (arg.startsWith('sql/')) {
-      pool = all.filter((p) => p.kind === 'sql');
-      token = arg.slice(4);
-    }
-    targets = pool.filter((p) => matches(p, token));
+
+  // 1) kind 前綴：sql/ ts/
+  let pool = all;
+  let token = arg;
+  if (token.startsWith('ts/')) {
+    pool = all.filter((p) => p.kind === 'ts');
+    token = token.slice(3);
+  } else if (token.startsWith('sql/')) {
+    pool = all.filter((p) => p.kind === 'sql');
+    token = token.slice(4);
   }
 
-  if (!targets.length) {
+  // 2) 副檔名：.ts / .sql 決定跑哪個解
+  let ext: Ext | null = null;
+  if (token.endsWith('.ts')) {
+    ext = 'ts';
+    token = token.slice(0, -3);
+  } else if (token.endsWith('.sql')) {
+    ext = 'sql';
+    token = token.slice(0, -4);
+  }
+  // .sql 只存在於 SQL 題：先縮到 sql kind，避免對 TS 題誤報
+  if (ext === 'sql') pool = pool.filter((p) => p.kind === 'sql');
+
+  const targets = pool.filter((p) => matches(p, token));
+  if (targets.length === 0) {
     console.log(`找不到題目：${arg}`);
     process.exitCode = 1;
     return;
   }
+  // 永遠只跑一題：符合多題時列出候選，要求改用更精準的 token
+  if (targets.length > 1) {
+    console.log(`「${arg}」符合多題，請指定其中一題（每次只跑一題）：`);
+    for (const p of targets) {
+      console.log(`  ${p.kind}/${p.id}-${p.source}-${p.slug}  ${p.title}`);
+    }
+    process.exitCode = 1;
+    return;
+  }
 
-  let pass = 0;
-  let fail = 0;
-  for (const p of targets) (await solveOne(p)) ? pass++ : fail++;
-
+  const ok = await solveOne(targets[0]!, ext);
   console.log(LINE);
-  console.log(`完成：${pass} 通過 / ${fail} 失敗 / 共 ${pass + fail} 項`);
-  if (fail > 0) process.exitCode = 1;
+  if (!ok) process.exitCode = 1;
+}
+
+function printUsage(): void {
+  console.log('用法（solve 每次只跑「一題＋一個解」，預設：SQL→.sql、TS→.ts）：');
+  console.log('  pnpm list:problems        列出所有題目');
+  console.log('  pnpm solve 0001           跑某題（題號 / slug；符合多題會列候選要你指定）');
+  console.log('  pnpm solve 0001.ts        改跑 .ts 解（SQL 題＝Kysely 解）');
+  console.log('  pnpm solve 0001.sql       改跑 .sql 解（原生 SQL）');
+  console.log('  pnpm solve sql/0001       限定 SQL；ts/0001 限定 TS');
+  console.log('  pnpm solve 0001-lc        同號跨來源時消歧（0001-lc / 0001-custom）');
+  console.log('  pnpm index                重建各主題 PROBLEMS.md');
 }
 
 async function main(): Promise<void> {
@@ -206,16 +245,16 @@ async function main(): Promise<void> {
       break;
     case 'solve':
     case undefined:
+      if (!arg) {
+        console.log('solve 需指定題目，例如：pnpm solve 0001\n');
+        printUsage();
+        process.exitCode = 1;
+        break;
+      }
       await cmdSolve(arg);
       break;
     default:
-      console.log('用法：');
-      console.log('  pnpm list:problems        列出所有題目');
-      console.log('  pnpm solve 0001           跑某題（題號 / slug / 主題名，跨 SQL/TS）');
-      console.log('  pnpm solve sql/0001       限定 SQL；ts/0001 限定 TS');
-      console.log('  pnpm solve hashmap        跑整個主題');
-      console.log('  pnpm solve                跑全部');
-      console.log('  pnpm index                重建各主題 PROBLEMS.md');
+      printUsage();
       process.exitCode = 1;
   }
 }

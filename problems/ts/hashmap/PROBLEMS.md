@@ -10,10 +10,10 @@
 
 | 考點 | 說明 | 已出題 |
 | --- | --- | --- |
-| `hash-lookup` | 雜湊查找（O(1) 命中） | 0001 |
-| `one-pass` | 一次遍歷邊建表邊查 | 0001 |
+| `hash-lookup` | 雜湊查找（O(1) 命中） | — |
+| `one-pass` | 一次遍歷邊建表邊查 | — |
 | `two-pass` | 兩次遍歷：先建表再查 | — |
-| `complement` | 補數 / 目標差查找（target - x） | 0001 |
+| `complement` | 補數 / 目標差查找（target - x） | — |
 | `freq-count` | 頻率統計（計數雜湊） | — |
 | `group-by-key` | 依鍵分組（桶） | — |
 | `dedup` | Set 去重 | — |
@@ -22,7 +22,7 @@
 
 | 編號 | 難度 | 標題 | 摘要 | 考點 |
 | --- | --- | --- | --- | --- |
-| 0001 | easy | Two Sum 兩數之和 | 用雜湊表一次遍歷找出相加等於 target 的兩個索引 | `hash-lookup`, `one-pass`, `complement` |
+| 0001 | easy | Two Sum 兩數之和 |  |  |
 
 ## 自行發想（custom）
 

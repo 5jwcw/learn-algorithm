@@ -15,8 +15,8 @@ export interface TsCaseResult {
 }
 
 export interface TsRunResult {
-  /** solution.ts 是否有匯出 solution 函式（尚未作答則為 false） */
-  available: boolean;
+  /** 載入層級錯誤（未匯出 solution / 匯入失敗）；有值則 results 為空 */
+  error?: string;
   results: TsCaseResult[];
   /** 是否全部用例通過 */
   passed: boolean;
@@ -27,31 +27,36 @@ async function loadAssets(dir: string): Promise<{
   cases: TsCase[];
   solution: TsSolution | null;
   compare: TsComparator;
+  error?: string;
 }> {
   const casesMod = await import(pathToFileURL(join(dir, 'cases.ts')).href);
   const cases: TsCase[] = casesMod.cases ?? [];
 
   let solution: TsSolution | null = null;
   let compare: TsComparator = deepEqual;
+  let error: string | undefined;
   try {
     const mod = await import(pathToFileURL(join(dir, 'solution.ts')).href);
     if (typeof mod.solution === 'function') solution = mod.solution;
+    else error = 'solution.ts 未匯出 solution 函式';
     if (typeof mod.compare === 'function') compare = mod.compare;
-  } catch {
-    solution = null;
+  } catch (err) {
+    error = (err as Error).message;
   }
 
-  return { cases, solution, compare };
+  return { cases, solution, compare, error };
 }
 
 /**
  * 真實運行一道 TS 題：對每個測試用例呼叫 solution，
  * 比對回傳值與 expected，逐例判定 PASS/FAIL。
- * 與 SQL 題對齊：solution 由 dir 下的 solution.ts 載入，未作答則 available=false。
+ * 既然指定要跑，就直接跑；未匯出 / 匯入錯都當錯誤回報（不再略過）。
  */
 export async function runTsProblem(p: ProblemMeta): Promise<TsRunResult> {
-  const { cases, solution, compare } = await loadAssets(p.dir);
-  if (!solution) return { available: false, results: [], passed: false };
+  const { cases, solution, compare, error } = await loadAssets(p.dir);
+  if (error || !solution) {
+    return { error: error ?? 'solution.ts 未匯出 solution 函式', results: [], passed: false };
+  }
 
   const results: TsCaseResult[] = [];
   cases.forEach((c, i) => {
@@ -82,5 +87,5 @@ export async function runTsProblem(p: ProblemMeta): Promise<TsRunResult> {
     }
   });
 
-  return { available: true, results, passed: results.every((r) => r.passed) };
+  return { results, passed: results.length > 0 && results.every((r) => r.passed) };
 }

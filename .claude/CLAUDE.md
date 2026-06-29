@@ -33,7 +33,7 @@ src/
 problems/sql/<主題>/                SQL 題（PostgreSQL / PGlite + Kysely）
   _topic.ts                    主題 meta：考點全集（受控詞彙）＝真相
   PROBLEMS.md                  【自動生成，請勿手改】題目表 + 考點覆蓋矩陣
-  <難度>/<編號-來源-題名>/
+  <難度>/<來源>/<編號-題名>/      來源 = lc / custom（各自獨立目錄、各自編號）
       TOPIC.md       frontmatter(summary, tags) + 題目敘述（H1 = 標題）
       cases.ts       測例：seed + expected，可多筆
       solution.sql   書寫區：原生 SQL 解（僅註解＝尚未作答）
@@ -41,18 +41,20 @@ problems/sql/<主題>/                SQL 題（PostgreSQL / PGlite + Kysely）
 problems/ts/<主題>/                 TS 題（算法 / 資料結構）— 與 SQL 同一套結構
   _topic.ts                    主題 meta：考點全集（受控詞彙）＝真相
   PROBLEMS.md                  【自動生成，請勿手改】題目表 + 考點覆蓋矩陣
-  <難度>/<編號-來源-題名>/
+  <難度>/<來源>/<編號-題名>/
       TOPIC.md       frontmatter(summary, tags) + 題目敘述（H1 = 標題）
       cases.ts       測例：input（引數陣列）+ expected，可多筆
       solution.ts    書寫區：匯出 solution 函式（僅註解＝尚未作答）
 docs/webstorm.md     WebStorm SQL 高亮設定
 ```
 
+> 來源（lc / custom）是「難度」之下的獨立目錄，葉資料夾名只剩 `<編號>-<題名>`；lc 與 custom 各自編號，可同號（如 lc/`0001-...` 與 custom/`0001-...` 並存）。
+
 ## 單一真相來源（不要重複維護）
 
 | 資訊 | 真相在哪 |
 | --- | --- |
-| id / source / topic / difficulty / slug | **目錄結構**（`<編號>-<來源>-<題名>`，來源 lc/custom） |
+| id / source / topic / difficulty / slug | **目錄結構**（`<主題>/<難度>/<來源>/<編號-題名>`，來源 lc/custom） |
 | 標題 title | TOPIC.md 的 **H1** |
 | 一句話摘要 summary、考點 tags | TOPIC.md 的 **frontmatter** |
 | 主題考點全集 | `_topic.ts` 的 `tags` |
@@ -64,19 +66,24 @@ docs/webstorm.md     WebStorm SQL 高亮設定
 
 ```bash
 pnpm list:problems        # 列出所有題目（依主題分組）
-pnpm solve 0001           # 跑 SQL 題（題號 / slug / 主題名）
-pnpm solve ts/0001        # 跑 TS 題
-pnpm solve                # 跑全部
+pnpm solve sql/0001-lc    # 跑某題（精準到一題）；預設 SQL→solution.sql、TS→solution.ts
+pnpm solve sql/0001-lc.ts # 同題改跑 .ts 解（SQL 題＝Kysely 解 solution.ts）
+pnpm solve two-sum        # 也可用唯一 slug 指定
+pnpm solve 0001           # 題號常對到多題 → CLI 列候選要你改用更精準的 token
 pnpm index                # 重建各主題 PROBLEMS.md
 pnpm typecheck            # 型別檢查
 ```
 
+- **每次只跑「一題＋一個解」**：`solve` 必須指定題目；token 須收斂到單一題，符合多題會列出候選要你改用更精準的 token（如 `sql/0001-lc`）。不再支援跑全部 / 跑整個主題 / 跑某來源整組。
+- 用「副檔名」選解：不帶 = 該題 kind 的預設檔；`.ts` / `.sql` 改選另一個。SQL 題的 `.ts` 即 Kysely 解。
+- 指定的解**未作答 / 未匯出 / 報錯一律當失敗直接顯示錯誤**（不再「略過」）。
+
 ## 出新題流程（重要，省 token）
 
 1. **先讀對應主題的 `PROBLEMS.md`**：看「考點覆蓋矩陣」找出尚未出題（標 `—`）的考點，避免重複。**不需逐一讀 TOPIC.md。**
-2. 建資料夾 `problems/<sql|ts>/<主題>/<難度>/<編號-來源-題名>/`：SQL 題寫四個檔，TS 題寫三個檔（TOPIC.md / cases.ts / solution.ts）。
+2. 建資料夾 `problems/<sql|ts>/<主題>/<難度>/<來源>/<編號-題名>/`：SQL 題寫四個檔，TS 題寫三個檔（TOPIC.md / cases.ts / solution.ts）。編號在該「來源」目錄內自起（lc 與 custom 各自從 0001 起）。
 3. TOPIC.md 開頭補 frontmatter：`summary`（一句話）、`tags`（取自 `_topic.ts`）。
 4. **solution 留空（書寫區僅註解）—— 答案由解題者自己寫。** 出題時只負責題目敘述與測例。
-5. `pnpm solve <編號>` 驗證測例可載入（未作答會顯示「尚未作答，略過」）。
+5. `pnpm solve <編號>` 驗證：未作答時會報錯「solution.xxx 尚未作答 / 未匯出」（屬正常；只要不是「載入失敗」即代表 cases 正確載入）。
 6. `pnpm index` 重建 PROBLEMS.md。
 7. 新主題：先建 `<主題>/_topic.ts` 定義該主題考點全集。

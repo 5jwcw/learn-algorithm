@@ -19,7 +19,8 @@ const KIND_ROOTS = [
   { kind: 'ts', root: join(PROJECT_ROOT, 'problems', 'ts') },
 ] as const;
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
-const DIR_RE = /^(\d+)-(lc|custom)-(.+)$/;
+const SOURCES = ['lc', 'custom'] as const;
+const DIR_RE = /^(\d+)-(.+)$/; // 葉資料夾 <編號>-<題名>（來源已上移為父目錄）
 
 interface TopicMeta {
   key: string;
@@ -57,24 +58,27 @@ function collectProblems(topicDir: string): ProblemRow[] {
   const rows: ProblemRow[] = [];
   for (const difficulty of DIFFICULTIES) {
     const diffDir = join(topicDir, difficulty);
-    for (const name of listDirs(diffDir)) {
-      const m = name.match(DIR_RE);
-      if (!m) continue;
-      const [, id, source, slug] = m;
-      const topicFile = join(diffDir, name, 'TOPIC.md');
-      const content = existsSync(topicFile)
-        ? readFileSync(topicFile, 'utf8')
-        : '';
-      const { fm, body } = parseFrontmatter(content);
-      rows.push({
-        id: id!,
-        source: source as 'lc' | 'custom',
-        slug: slug!,
-        difficulty,
-        title: firstH1(body) ?? slug!,
-        summary: fm.summary ?? '',
-        tags: fm.tags,
-      });
+    for (const source of SOURCES) {
+      const srcDir = join(diffDir, source);
+      for (const name of listDirs(srcDir)) {
+        const m = name.match(DIR_RE);
+        if (!m) continue;
+        const [, id, slug] = m;
+        const topicFile = join(srcDir, name, 'TOPIC.md');
+        const content = existsSync(topicFile)
+          ? readFileSync(topicFile, 'utf8')
+          : '';
+        const { fm, body } = parseFrontmatter(content);
+        rows.push({
+          id: id!,
+          source,
+          slug: slug!,
+          difficulty,
+          title: firstH1(body) ?? slug!,
+          summary: fm.summary ?? '',
+          tags: fm.tags,
+        });
+      }
     }
   }
   return rows.sort((a, b) => a.id.localeCompare(b.id));
@@ -87,7 +91,10 @@ function cell(s: string): string {
 function renderMatrix(meta: TopicMeta, problems: ProblemRow[]): string {
   const lines = ['## 考點覆蓋矩陣', '', '| 考點 | 說明 | 已出題 |', '| --- | --- | --- |'];
   for (const [tag, desc] of Object.entries(meta.tags)) {
-    const ids = problems.filter((p) => p.tags.includes(tag)).map((p) => p.id);
+    // 以 id-來源 標示：lc 與 custom 可同號，單寫 id 會在矩陣裡混淆
+    const ids = problems
+      .filter((p) => p.tags.includes(tag))
+      .map((p) => `${p.id}-${p.source}`);
     lines.push(`| \`${tag}\` | ${cell(desc)} | ${ids.length ? ids.join(', ') : '—'} |`);
   }
   return lines.join('\n');
