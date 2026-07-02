@@ -1,5 +1,4 @@
 ---
-name: git-commit
 description: 本專案的 git commit 規範 — Conventional Commits 格式、原子化小提交、預設分支先開分支。當要建立 git commit、拆分變更、或撰寫提交訊息時使用。
 argument-hint: "<branch> <split>"
 ---
@@ -8,9 +7,11 @@ argument-hint: "<branch> <split>"
 
 建立提交時一律遵循以下規則。
 
+本次呼叫參數（位置 1＝branch、位置 2＝split）：`$1` `$2`（完整輸入：`$ARGUMENTS`）。
+
 ## 參數
 
-呼叫此 skill 時用**位置參數**（以空白分隔，皆選填）：
+呼叫此指令時用**位置參數**（以空白分隔，皆選填）：
 
 ```
 /git-commit <branch> <split>
